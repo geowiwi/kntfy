@@ -1,82 +1,32 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
-
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
-
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.kts.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
-
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
-
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
-
-# Mantener la extensión Karoo
-# Mantener la extensión Karoo
+# Keep the Karoo extension framework
 -keep class io.hammerhead.karooext.** { *; }
 
+# Keep the app's own classes (the extension service, Glance action callbacks and
+# serializable settings are looked up by name at runtime)
+-keep class com.geowiwi.kntfy.** { *; }
 
-# Mantener las clases de tu aplicación
--keep class com.enderthor.kActions.** { *; }
--keep class com.enderthor.kActions.data.** { *; }
--keep class com.enderthor.kActions.extension.** { *; }
--keep class com.enderthor.kActions.extension.managers.** { *; }
--keep class com.enderthor.kActions.datatype.** { *; }
--keep class com.enderthor.kActions.activity.** { *; }
--keep class com.enderthor.kActions.screens.** { *; }
-
-# Reglas para Timber
+# Timber
 -dontwarn org.jetbrains.annotations.**
 -keep class timber.log.** { *; }
 
-# Reglas generales para Android
+# General Android rules
 -keepattributes *Annotation*
 -keepattributes SourceFile,LineNumberTable
 -keepattributes Signature
 -keepattributes Exceptions
 
-# Mantener constructores necesarios para JSON/Serialización si los usas
+# Constructors needed for JSON serialization
 -keepclassmembers class * {
     public <init>();
 }
 
-# Mantener enums
+# Enums
 -keepclassmembers enum * {
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
 
-# Si usas Kotlin
+# Kotlin
 -keep class kotlin.** { *; }
 -keep class kotlin.Metadata { *; }
 -dontwarn kotlin.**
@@ -87,18 +37,18 @@
     public <methods>;
 }
 
-# Mantener interfaces de callbacks y listeners
+# Callback and listener interfaces
 -keepclassmembers class * {
     void onCommand(**);
     void onStateChange(**);
     void onConnectionStateChange(**);
 }
 
-# Reglas específicas para servicios en segundo plano
+# Background services
 -keep class * extends android.app.Service
 -keep class * extends android.content.BroadcastReceiver
 
-# Si usas Composables
+# Compose
 -keep class androidx.compose.** { *; }
 -keepclassmembers class * {
     @androidx.compose.** *;

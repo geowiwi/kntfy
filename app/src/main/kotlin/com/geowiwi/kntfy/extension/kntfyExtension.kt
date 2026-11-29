@@ -1,46 +1,33 @@
 package com.geowiwi.kntfy.extension
 
 import com.geowiwi.kntfy.BuildConfig
-import com.geowiwi.kntfy.data.ConfigData
-import com.geowiwi.kntfy.data.ProviderType
-import com.geowiwi.kntfy.data.SenderConfig
 import com.geowiwi.kntfy.data.StepStatus
 import com.geowiwi.kntfy.datatype.CustomActionDataType
 import com.geowiwi.kntfy.extension.managers.ConfigurationManager
-import com.geowiwi.kntfy.extension.managers.NotificationManager
+import com.geowiwi.kntfy.extension.managers.NtfyManager
 import com.geowiwi.kntfy.extension.managers.RideStateManager
-import com.geowiwi.kntfy.extension.managers.WebhookManager
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.extension.KarooExtension
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import kotlin.collections.forEach
 import kotlin.coroutines.CoroutineContext
 
-class kntfyExtension : KarooExtension("kactions", BuildConfig.VERSION_NAME), CoroutineScope {
+// The id must match android:id in res/xml/extension_info.xml.
+class kntfyExtension : KarooExtension("kntfy", BuildConfig.VERSION_NAME), CoroutineScope {
 
     private val job = SupervisorJob()
     override val coroutineContext: CoroutineContext
         get() = Dispatchers.Main + job
 
-
     lateinit var karooSystem: KarooSystemService
-    private lateinit var sender: Sender
-
 
     private lateinit var configManager: ConfigurationManager
-    private lateinit var notificationManager: NotificationManager
     private lateinit var rideStateManager: RideStateManager
-    private lateinit var webhookManager: WebhookManager
-
-
-    private var activeConfigs: List<ConfigData> = emptyList()
-    private var senderConfig: SenderConfig? = null
+    private lateinit var ntfyManager: NtfyManager
 
     companion object {
         private var instance: kntfyExtension? = null
@@ -58,118 +45,48 @@ class kntfyExtension : KarooExtension("kactions", BuildConfig.VERSION_NAME), Cor
         )
     }
 
-
-
     override fun onCreate() {
         super.onCreate()
         setInstance(this)
 
-        Timber.d("KActions Service created")
-
+        Timber.d("kntfy service created")
 
         karooSystem = KarooSystemService(applicationContext)
         configManager = ConfigurationManager(applicationContext)
-        sender = Sender(karooSystem, configManager)
-
-        notificationManager = NotificationManager(sender, applicationContext, this)
-        webhookManager = WebhookManager(applicationContext, karooSystem, this)
-        webhookManager.restorePendingWebhookStates()
-        rideStateManager = RideStateManager(
-            karooSystem,
-            notificationManager,
-            webhookManager,
-            this
-        )
-
+        ntfyManager = NtfyManager(applicationContext, karooSystem, this)
+        ntfyManager.restorePendingStates()
+        rideStateManager = RideStateManager(karooSystem, ntfyManager, configManager, this)
 
         karooSystem.connect { connected ->
             if (connected) {
                 Timber.d("Connected to Karoo system")
-                initializeSystem()
+                rideStateManager.observeRideState()
             } else {
                 Timber.w("Failed to connect to Karoo system")
             }
         }
-        checkAndResetBlockedState()
+        resetStuckState()
     }
 
-    private fun initializeSystem() {
-        launch {
-            try {
-
-                configManager.loadPreferencesFlow().combine(configManager.loadSenderConfigFlow()) { configs, senderConfigs ->
-                    activeConfigs = configs
-                    val activeProvider = configs.firstOrNull()?.activeProvider
-                    senderConfig = findActiveSenderConfig(senderConfigs, activeProvider)
-                    Pair(activeConfigs, senderConfig)
-                }.collect { (configs, sender) ->
-                    if (configs.isNotEmpty() && sender != null) {
-                        rideStateManager.observeRideState(configs, sender)
-                    }
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Error inicializando configuraciones")
-            }
-        }
+    fun updateNtfyStatus(ntfyId: Int, status: StepStatus) {
+        ntfyManager.updateStatus(ntfyId, status)
     }
 
-    private fun findActiveSenderConfig(configList: List<SenderConfig>, activeProvider: ProviderType?): SenderConfig? {
-        return when {
-            activeProvider == null -> configList.firstOrNull()
-            else -> configList.find { it.provider == activeProvider } ?: configList.firstOrNull()
-        }
+    fun executeCustomAction(ntfyId: Int, customText: String?) {
+        ntfyManager.executeCustomWithStateTransitions(ntfyId, customText)
     }
 
-    fun updateWebhookStatus(webhookId: Int, status: StepStatus) {
-        webhookManager.updateWebhookStatus(webhookId, status)
-    }
-
-
-    fun executeWebhookWithStateTransitions(webhookId: Int) {
-        webhookManager.executeWebhookWithStateTransitions(webhookId)
-    }
-
-    fun updateCustomMessageStatus(messageId: Int, status: StepStatus) {
-        notificationManager.updateCustomMessageStatus(messageId, status)
-    }
-
-
-    fun sendCustomMessageWithStateTransitions(messageId: Int, messageText: String) {
-        notificationManager.sendCustomMessageWithStateTransitions(messageId, messageText)
-    }
-
-    fun checkAndResetBlockedState() {
+    /** Clears an EXECUTING status left behind if the service was killed mid-send. */
+    private fun resetStuckState() {
         launch(Dispatchers.IO) {
             try {
-
-                val webhookData = configManager.loadWebhookDataFlow().firstOrNull() ?: emptyList()
-                val messageDatas = configManager.loadPreferencesFlow().firstOrNull() ?: emptyList()
-
-                val webhookBlocked = webhookData.any { it.status == StepStatus.EXECUTING }
-                val messageBlocked = messageDatas.any { it.customMessage1.status == StepStatus.EXECUTING }
-
-                if (webhookBlocked || messageBlocked) {
-                    Timber.d("Detectado estado EXECUTING bloqueado, forzando restablecimiento")
-
-
-                    webhookData.forEach { webhook ->
-                        if (webhook.status == StepStatus.EXECUTING) {
-                            updateWebhookStatus(0, StepStatus.IDLE)
-                        }
-                    }
-
-
-                    messageDatas.forEach { config ->
-                        config.customMessage1.let {
-                            if (it.status == StepStatus.EXECUTING) {
-                                Timber.d("Restableciendo mensaje1 de EXECUTING a IDLE")
-                                updateCustomMessageStatus(0, StepStatus.IDLE)
-                            }
-                        }
-                    }
+                val configs = configManager.loadNtfyConfigFlow().firstOrNull() ?: emptyList()
+                configs.filter { it.status == StepStatus.EXECUTING }.forEach {
+                    Timber.d("Resetting stuck EXECUTING state for ntfy ${it.id}")
+                    updateNtfyStatus(it.id, StepStatus.IDLE)
                 }
             } catch (e: Exception) {
-                Timber.e(e, "Error al verificar estados bloqueados")
+                Timber.e(e, "Error checking for stuck states")
             }
         }
     }

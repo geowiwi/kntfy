@@ -13,7 +13,6 @@ It is designed to be simple, reliable, and privacy‑friendly, using ntfy topics
 * Automatic notifications on **ride start** and **ride end**
 * Fully customizable notification messages
 * Optional **Karoo Live Track** link
-* Anti‑spam protection with configurable minimum delay
 * Supports **public or self‑hosted ntfy servers**
 * Languages: English, Spanish
 
@@ -51,9 +50,10 @@ No interaction is required during the ride — notifications are sent automatica
 
 You can personalize the messages sent for each event.
 
-Supported placeholder:
+Supported placeholders:
 
-* `#dist#` → remaining route distance (requires a loaded route)
+* `%status%` → the status text for the event (for example "Started"). If the ntfy message is left empty, the status text is sent on its own.
+* `#dst#` or `#dist#` → remaining route distance (requires a loaded route)
 
 ---
 
