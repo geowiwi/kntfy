@@ -1,36 +1,28 @@
 package com.geowiwi.kntfy.extension.managers
 
 import android.content.Context
-import android.net.Uri
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.geowiwi.kntfy.activity.dataStore
 import com.geowiwi.kntfy.data.ConfigData
-import com.geowiwi.kntfy.data.SenderConfig
-import com.geowiwi.kntfy.data.WebhookData
-import com.geowiwi.kntfy.data.defaultSenderConfig
-import com.geowiwi.kntfy.data.defaultWebhookData
-import com.geowiwi.kntfy.data.getPreviewConfigData
+import com.geowiwi.kntfy.data.NtfyConfig
+import com.geowiwi.kntfy.data.defaultConfigData
+import com.geowiwi.kntfy.data.defaultNtfyConfig
 import com.geowiwi.kntfy.extension.jsonWithUnknownKeys
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 
-
 class ConfigurationManager(
     private val context: Context,
 ) {
     private val preferencesKey = stringPreferencesKey("configdata")
-    private val senderConfigKey = stringPreferencesKey("sender")
-    private val webhookKey = stringPreferencesKey("webhook")
 
-    private val fileHandler = ConfigFileHandler(context)
-
-
+    // Key name kept from the webhook days so existing settings survive updates.
+    private val ntfyKey = stringPreferencesKey("webhook")
 
     suspend fun savePreferences(configDatas: MutableList<ConfigData>) {
         context.dataStore.edit { t ->
@@ -42,114 +34,31 @@ class ConfigurationManager(
         return context.dataStore.data.map { settingsJson ->
             try {
                 jsonWithUnknownKeys.decodeFromString<List<ConfigData>>(
-                    settingsJson[preferencesKey] ?: getPreviewConfigData(context)
+                    settingsJson[preferencesKey] ?: defaultConfigData
                 )
-
-            } catch(e: Throwable){
-                Timber.tag("kpower").e(e, "Failed to read preferences Flow Extension")
-                jsonWithUnknownKeys.decodeFromString<List<ConfigData>>(getPreviewConfigData(context))
+            } catch (e: Throwable) {
+                Timber.e(e, "Failed to read configuration")
+                jsonWithUnknownKeys.decodeFromString<List<ConfigData>>(defaultConfigData)
             }
         }.distinctUntilChanged()
     }
 
-    suspend fun saveWebhookData(configDatas: MutableList<WebhookData>) {
+    suspend fun saveNtfyConfig(configs: MutableList<NtfyConfig>) {
         context.dataStore.edit { t ->
-            t[webhookKey] = Json.encodeToString(configDatas)
+            t[ntfyKey] = Json.encodeToString(configs)
         }
     }
 
-
-    fun loadWebhookDataFlow(): Flow<List<WebhookData>> {
+    fun loadNtfyConfigFlow(): Flow<List<NtfyConfig>> {
         return context.dataStore.data.map { settingsJson ->
             try {
-                jsonWithUnknownKeys.decodeFromString<List<WebhookData>>(
-                    settingsJson[webhookKey] ?: defaultWebhookData
+                jsonWithUnknownKeys.decodeFromString<List<NtfyConfig>>(
+                    settingsJson[ntfyKey] ?: defaultNtfyConfig
                 )
-
-            } catch(e: Throwable){
-                Timber.tag("kpower").e(e, "Failed to read preferences Flow Extension")
-                jsonWithUnknownKeys.decodeFromString<List<WebhookData>>(defaultWebhookData)
+            } catch (e: Throwable) {
+                Timber.e(e, "Failed to read ntfy configuration")
+                jsonWithUnknownKeys.decodeFromString<List<NtfyConfig>>(defaultNtfyConfig)
             }
         }.distinctUntilChanged()
     }
-
-
-    suspend fun saveSenderConfig(configs: MutableList<SenderConfig>) {
-        context.dataStore.edit { preferences ->
-            preferences[senderConfigKey] = Json.encodeToString(configs)
-        }
-    }
-
-    fun loadSenderConfigFlow(): Flow<List<SenderConfig>> {
-        return context.dataStore.data.map { settingsJson ->
-            try {
-                jsonWithUnknownKeys.decodeFromString<List<SenderConfig>>(
-                    settingsJson[senderConfigKey] ?: defaultSenderConfig
-                )
-
-            } catch(e: Throwable){
-                Timber.tag("kpower").e(e, "Failed to read preferences Flow Extension")
-                jsonWithUnknownKeys.decodeFromString<List<SenderConfig>>(defaultSenderConfig)
-            }
-        }.distinctUntilChanged()
-    }
-
-
-    suspend fun importWebhooksFromFile(uri: Uri, currentWebhooks: List<WebhookData>): Pair<Boolean, String> {
-        return try {
-            val result =  fileHandler.readWebhookFromFile(uri, currentWebhooks)
-
-            if (result.webhooks.isEmpty() || result.status.startsWith("Error")) {
-                Pair(false, result.status)
-            } else {
-                saveWebhookData(result.webhooks.toMutableList())
-                Pair(true, result.status)
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Error import webhooks: ${e.message}")
-            Pair(false, "Error: ${e.message}")
-        }
-    }
-
-    suspend fun importSenderConfigFromFile(uri: Uri, currentSenders: List<SenderConfig>): Pair<Boolean, String> {
-        return try {
-            val result =  fileHandler.readSenderConfigFromFile(uri, currentSenders)
-
-            if (result.senderConfigs.isEmpty() || result.status.startsWith("Error")) {
-                Pair(false, result.status)
-            } else {
-                saveSenderConfig(result.senderConfigs.toMutableList())
-                Pair(true, result.status)
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Error import Senders: ${e.message}")
-            Pair(false, "Error: ${e.message}")
-        }
-    }
-
-
-    suspend fun exportWebhooksToFile(uri: Uri): Boolean {
-        try {
-            val configs = loadWebhookDataFlow().first()
-            Timber.d("Exportando configuraciones de webhooks $configs")
-            return fileHandler.exportWebhookToFile(configs, uri)
-        } catch (e: Exception) {
-            Timber.e(e, "Error exportando configuraciones: ${e.message}")
-            return false
-        }
-    }
-
-
-    suspend fun exportSenderConfigToFile(uri: Uri): Boolean {
-        try {
-            val configs = loadSenderConfigFlow().first()
-            return fileHandler.exportSenderConfigToFile(configs, uri)
-        } catch (e: Exception) {
-            Timber.e(e, "Error exportando configuraciones: ${e.message}")
-            return false
-        }
-    }
-
-
-
 }

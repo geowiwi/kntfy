@@ -1,155 +1,47 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">kntfy</string>
     <string name="extension_name">kntfy</string>
 
-    <!-- ConfigScreen -->
-    <string name="notification_settings">Configuración de Notificaciones</string>
-    <string name="enable_notifications">Activar notificaciones</string>
-    <string name="send_notifications_when">Enviar notificaciones cuando:</string>
-    <string name="ride_starts">Comienza el paseo</string>
-    <string name="ride_ends">Termina el paseo</string>
-    <string name="ride_paused">Paseo pausado</string>
-    <string name="ride_resumed">Paseo reanudado</string>
+    <!-- Configuration tab -->
+    <string name="custom_messages">Mensaje personalizado</string>
+    <string name="configure_custom_messages">Mensaje que se envía al pulsar el campo de datos de kntfy durante una ruta. Inserta #dst# para incluir la distancia restante.</string>
+    <string name="custom_message_content">Contenido</string>
+    <string name="notification_settings">Configuración de notificaciones</string>
+    <string name="indoor_mode">¿Sólo outdoor?</string>
+    <string name="karoo_configuration">Clave de seguimiento Karoo</string>
     <string name="enter_karoo_live_key">Introduce tu clave de Karoo Live</string>
     <string name="karoo_key">Clave Karoo</string>
-    <string name="whapi_api_config">Configuración de API WHAPI</string>
-    <string name="whapi_description">Whapi permite enviar mensajes pero necesitas registrarte (nivel gratuito disponible. Lee la información en el Github de la extensión).</string>
-    <string name="api_key">Clave API</string>
-    <string name="test_sending">Prueba de envío de mensajes</string>
-    <string name="test_phone_number">Número para pruebas</string>
-    <string name="phone_placeholder">+34675123123</string>
-    <string name="connecting">Conectando…</string>
-    <string name="send_test_message">Enviar mensaje de prueba</string>
-    <string name="error_karoo_not_connected">Error: El sistema Karoo no está conectado</string>
-    <string name="test_message_content">Mensaje de prueba desde kntfy</string>
-    <string name="test_message_sent">¡Mensaje de prueba enviado correctamente!</string>
-    <string name="error_sending_message">Error al enviar mensaje. Revisa tu configuración.</string>
     <string name="settings_saved">Configuración guardada automáticamente</string>
-    <string name="karoo_configuration">Karoo Tracking Key</string>
-    <string name="notification_delay">Minutos necesarios hasta que se enviará un nuevo mensaje.</string>
 
-    <!-- PhonesScreen -->
-    <string name="phone_numbers">Teléfono</string>
-    <string name="enter_up_to_3_phones">Introduce número de teléfono que recibirá notificaciones</string>
-    <string name="number_1">Número</string>
-    <string name="number_2">Número 2</string>
-    <string name="number_3">Número 3</string>
-    <string name="error_no_plus">El número de teléfono debe introducirse con el símbolo \'+\' y con código de país. Ejemplo: +34675123123</string>
-    <string name="error_digits_only">El número de teléfono solo debe contener dígitos y +. Ejemplo: +34675123123</string>
-    <string name="error_length">El número de teléfono debe tener entre 10–15 dígitos, el código de país es obligatorio. Ejemplo: +34675123123</string>
-    <string name="phone_numbers_saved">Números de teléfono guardados</string>
-    <string name="cannot_save_invalid_format">No se puede guardar: Algunos números de teléfono tienen un formato inválido</string>
-    <string name="email_1">Email</string>
-    <string name="email_addresses">Dirección Correo Electrónico</string>
-
-    <!-- TemplatesScreen -->
-    <string name="message_templates">Plantillas de Mensajes</string>
-    <string name="configure_messages">Configura los mensajes que se enviarán para cada evento del paseo</string>
-    <string name="start_message">Mensaje de Inicio</string>
-    <string name="pause_message">Mensaje de Pausa</string>
-    <string name="resume_message">Mensaje de Reanudación</string>
-    <string name="stop_message">Mensaje de Fin</string>
-    <string name="messages_saved">Mensajes guardados automáticamente</string>
-
-    <!-- Default messages -->
-    <string name="default_start_message">He comenzado la salida.</string>
-    <string name="default_stop_message">He terminado la salida.</string>
-    <string name="default_pause_message">He pausado la salida.</string>
-    <string name="default_resume_message">He reanudado la salida.</string>
-    <!-- ProviderConfigScreen -->
-    <string name="message_provider">Proveedor de Mensajes</string>
-    <string name="provider_configuration">Configuración del Proveedor</string>
-    <string name="min_delay_between_notifications">Retardo mínimo entre notificaciones (minutos)</string>
-
-    <string name="whapi_provider">WhatsApp (WHAPI)</string>
-    <string name="callmebot_provider">WhatsApp (CallmeBot)</string>
-    <string name="textbelt_provider">SMS (TextBelt)</string>
-    <string name="resend_provider">Correo (Resend)</string>
-    <string name="configure_whapi">Configure su clave API de WHAPI</string>
-    <string name="configure_callmebot">Configure su clave API de Callmebot</string>
-    <string name="configure_textbelt">Configure su clave API de TextBelt</string>
-    <string name="configure_resend">Configure su clave API de Resend</string>
-    <string name="textbelt_free_warning">Está usando la versión gratuita de TextBelt que permite solo 1 SMS diario</string>
-    <string name="email_from">Dirección de correo remitente</string>
-    <string name="email_to">Dirección de correo destinatario</string>
-
-    <string name="textbelt_free_delay_warning">El tiempo mínimo entre mensajes con la API gratuita es de 24 horas</string>
-    <string name="webhook_test_success">Prueba enviada correctamente al webhook</string>
-    <string name="webhook_test_error">Error al enviar prueba al webhook</string>
-    <!-- WebhookScreen -->
-    <string name="webhook_config_title">Configuración del Webhook</string>
-    <string name="enable_webhook">Habilitar webhook</string>
-    <string name="webhook_name">Nombre</string>
-    <string name="webhook_url">URL</string>
-    <string name="webhook_url_placeholder">https://ejemplo.com/webhook</string>
-    <string name="webhook_post_body">Cuerpo POST (JSON)</string>
-    <string name="webhook_post_body_placeholder">{ "key": "value" }</string>
-    <string name="webhook_status_when_ride_starts">Estado al iniciar</string>
-    <string name="webhook_status_when_ride_starts_placeholder">Iniciado</string>
-    <string name="webhook_status_when_ride_stops">Estado al parar</string>
-    <string name="webhook_status_when_ride_stops_placeholder">Parado</string>
-    <string name="webhook_trigger_events">Eventos que activan el webhook</string>
-    <string name="webhook_on_start">Al iniciar</string>
-    <string name="webhook_on_stop">Al detener</string>
-    <string name="webhook_on_pause">Al pausar</string>
-    <string name="webhook_on_resume">Al reanudar</string>
-    <string name="webhook_on_custom">Personalizado</string>
-    <string name="webhook_location_filter">Filtro de ubicación</string>
-    <string name="webhook_only_at_location">Solo en el POI Home</string>
-    <string name="webhook_location">Ubicación</string>
-    <string name="webhook_test_section">Prueba del webhook</string>
-    <string name="webhook_send_test">Enviar prueba al webhook</string>
-    <string name="webhook_url_error">Error: La URL debe comenzar con http:// o https://</string>
-
-    <string name="idle_action">Pulsa para ejecutar</string>
-    <string name="webhook_first_action">Pulsa ahora para mensaje\nEspera para webhook..</string>
-
-
-
-    <string name="webhook_excuting_action">Ejecutando …</string>
-    <string name="webhook_success_action">Éxito al ejecutar</string>
-    <string name="webhook_error_action">Error en ejecución</string>
-    <string name="webhook_notavailable_action">No disponible</string>
-    <string name="webhook_cancel_action">Acción Cancelada</string>
-    <string name="webhook_description_datatype">Webhook</string>
-    <string name="webhook_datatype">Webhook</string>
-    <string name="custom1_datatype">Mensaje Custom 1</string>
-    <string name="custom2_datatype">Mensaje Custom 2</string>
-    <string name="webhook_headers">Headers</string>
-    <string name="webhook_headers_placeholder">Content-Type: application/json\nAuthorization: Bearer token</string>
-
-    <string name="send_to">Se enviará a: </string>
-
-    <!-- Import/Export -->
-    <string name="import_webhooks">Importar webhook</string>
-    <string name="export_webhooks">Exportar webhook</string>
-    <string name="webhooks_imported_success">Webhooks importados correctamente</string>
-    <string name="webhooks_import_error">Error al importar webhooks</string>
-    <string name="webhooks_export_error">Error al exportar webhooks</string>
-    <string name="import_config">Import conf.</string>
-    <string name="export_config">Exportar conf.</string>
-    <string name="config_imported_success">Configuraciones importadas correctamente</string>
-    <string name="config_import_error">Error al importar configuraciones</string>
-    <string name="config_exported_path">Configuración guardada en: </string>
-    <string name="config_export_error">Error al exportar configuración</string>
-    <string name="error_message">Error: %1$s</string>
-    <string name="indoor_mode">Sólo outdoor?</string>
-    <string name="custom_messages">Mensajes Custom Datatypes</string>
-    <string name="custom_message_1">Custom Action</string>
-    <string name="custom_message_2">Custom 2</string>
-    <string name="custom_message_name">Título</string>
-    <string name="custom_message_content">Contenido </string>
-    <string name="include_distance">Incluir distancia faltante si insertas #dist# en tu texto</string>
-    <string name="configure_custom_messages">Configura mensaje que se puede enviar manualmente.Si insertas #dst# en tu texto, se añadirá la distancia restante en el lugar donde ponga #dst#</string>
-    <string name="message_first_action">Pulsa para mensaje\nEspera para webhook..</string>
-    <string name="webhook_confirm_action">Confirma para webhook</string>
-
-    <string name="only_message_action">Pulsa para mensaje</string>
-    <string name="only_webhook_action">Pulsa para webhook</string>
-    <string name="both_actions">Pulsa para mensaje\nEspera para webhook</string>
-    <string name="message_only_action">Pulsa ahora mensaje</string>
-    <string name="webhook_only_action">Pulsa para webhook</string>
+    <!-- ntfy tab -->
+    <string name="ntfy_config_title">Configuración de ntfy</string>
+    <string name="ntfy_url">URL</string>
+    <string name="ntfy_url_placeholder">https://ntfy.sh/kntfytestalerts</string>
+    <string name="ntfy_message">Mensaje ntfy</string>
+    <string name="ntfy_message_placeholder" formatted="false">Actualización: %status%</string>
+    <string name="ntfy_start_status">Estado al iniciar</string>
+    <string name="ntfy_start_status_placeholder">Iniciado</string>
+    <string name="ntfy_stop_status">Estado al parar</string>
+    <string name="ntfy_stop_status_placeholder">Parado</string>
+    <string name="ntfy_trigger_events">Eventos que activan kntfy</string>
+    <string name="ntfy_only_at_home">Solo en el POI Home</string>
+    <string name="ntfy_on_start">Al iniciar</string>
+    <string name="ntfy_on_stop">Al detener</string>
+    <string name="ntfy_test_section">Prueba de kntfy</string>
+    <string name="ntfy_send_test">Enviar prueba de kntfy</string>
     <string name="ntfy_test_message">Mensaje de prueba de kntfy 😊🚴</string>
+    <string name="ntfy_test_success">Notificación de prueba enviada</string>
+    <string name="ntfy_test_error">Error al enviar la notificación de prueba</string>
+    <string name="ntfy_url_error">Error: La URL debe comenzar con http:// o https://</string>
 
+    <!-- In-ride data field -->
+    <string name="custom1_datatype">Acción personalizada</string>
+    <string name="idle_action">Pulsa para enviar</string>
+    <string name="action_tap_to_confirm">Pulsa otra vez para confirmar</string>
+    <string name="action_confirm">Confirmar</string>
+    <string name="action_executing">Enviando …</string>
+    <string name="action_success">Enviado</string>
+    <string name="action_error">Error al enviar</string>
+    <string name="action_not_available">No disponible</string>
+    <string name="action_cancelled">Cancelado</string>
 </resources>

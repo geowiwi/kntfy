@@ -17,70 +17,47 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.geowiwi.kntfy.R
-import com.geowiwi.kntfy.data.GpsCoordinates
-import com.geowiwi.kntfy.data.WebhookData
+import com.geowiwi.kntfy.data.NtfyConfig
+import com.geowiwi.kntfy.extension.NtfyRequest
 import com.geowiwi.kntfy.extension.makeHttpRequest
 import com.geowiwi.kntfy.extension.managers.ConfigurationManager
 import io.hammerhead.karooext.KarooSystemService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 import timber.log.Timber
 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WebhookConfigScreen() {
+fun NtfyConfigScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val karooSystem = remember { KarooSystemService(context) }
-    var karooConnected by remember { mutableStateOf(false) }
     val configManager = remember { ConfigurationManager(context) }
-    var webhook by remember { mutableStateOf<WebhookData?>(null) }
-    var savedWebhooks by remember { mutableStateOf<List<WebhookData>>(emptyList()) }
-    var name by remember { mutableStateOf("") }
+    var ntfyConfig by remember { mutableStateOf<NtfyConfig?>(null) }
     var url by remember { mutableStateOf("") }
     var postBody by remember { mutableStateOf("") }
-    var enabled by remember { mutableStateOf(true) }
     var statusTextOnStart by remember { mutableStateOf("") }
     var statusTextOnStop by remember { mutableStateOf("") }
-    var statusTextOnPause by remember { mutableStateOf("") }
-    var statusTextOnResume by remember { mutableStateOf("") }
-    var statusTextOnCustom by remember { mutableStateOf("") }
     var actionOnStart by remember { mutableStateOf(true) }
     var actionOnStop by remember { mutableStateOf(false) }
-    var actionOnPause by remember { mutableStateOf(false) }
-    var actionOnResume by remember { mutableStateOf(false) }
-    var actionOnCustom by remember { mutableStateOf(false) }
     var onlyIfLocation by remember { mutableStateOf(false) }
-    var location by remember { mutableStateOf(GpsCoordinates(0.0, 0.0)) }
-    var header by remember { mutableStateOf("") }
 
     var isLoading by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var ignoreAutoSave by remember { mutableStateOf(true) }
-    var isConnecting by remember { mutableStateOf(false) }
 
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
     val settingsSaved = stringResource(R.string.settings_saved)
-    val testSuccess = stringResource(R.string.webhook_test_success)
-    val testError = stringResource(R.string.webhook_test_error)
-    val urlError = stringResource(R.string.webhook_url_error)
-    val webhookExportedSuccess = stringResource(R.string.config_exported_path)
-    val webhooksExportError = stringResource(R.string.webhooks_export_error)
-    val webhooksImportedSuccess=stringResource(R.string.webhooks_imported_success)
-    val webhooksImportedError=stringResource(R.string.webhooks_import_error)
-
+    val testSuccess = stringResource(R.string.ntfy_test_success)
+    val testError = stringResource(R.string.ntfy_test_error)
+    val urlError = stringResource(R.string.ntfy_url_error)
 
     LaunchedEffect(Unit) {
-        isConnecting = true
         karooSystem.connect { connected ->
-            karooConnected = connected
-            isConnecting = false
             Timber.d(if (connected) "Connected to Karoo System" else "Error connecting to Karoo System")
         }
 
@@ -90,35 +67,27 @@ fun WebhookConfigScreen() {
         }
 
         launch {
-            configManager.loadWebhookDataFlow().collect { webhooks ->
-                if (webhooks.isNotEmpty()) {
-                    savedWebhooks= webhooks
-                    val savedWebhook = webhooks.first()
-                    webhook = savedWebhook
-                    name = savedWebhook.name
-                    url = savedWebhook.url
-                    postBody = savedWebhook.post
-                    enabled = savedWebhook.enabled
-                    actionOnStart = savedWebhook.actionOnStart
-                    statusTextOnStart = savedWebhook.statusTextOnStart
-                    actionOnStop = savedWebhook.actionOnStop
-                    statusTextOnStop = savedWebhook.statusTextOnStop
-                    actionOnPause = savedWebhook.actionOnPause
-                    statusTextOnPause = savedWebhook.statusTextOnPause
-                    actionOnResume = savedWebhook.actionOnResume
-                    statusTextOnResume = savedWebhook.statusTextOnResume
-                    actionOnCustom = savedWebhook.actionOnCustom
-                    statusTextOnCustom = savedWebhook.statusTextOnCustom
-                    onlyIfLocation = savedWebhook.onlyIfLocation
-                    location = savedWebhook.location
-                    header = savedWebhook.header
+            configManager.loadNtfyConfigFlow().collect { configs ->
+                if (configs.isNotEmpty()) {
+                    val saved = configs.first()
+                    ntfyConfig = saved
+                    url = saved.url
+                    postBody = saved.post
+                    actionOnStart = saved.actionOnStart
+                    statusTextOnStart = saved.statusTextOnStart
+                    actionOnStop = saved.actionOnStop
+                    statusTextOnStop = saved.statusTextOnStop
+                    onlyIfLocation = saved.onlyIfLocation
                 }
             }
         }
     }
 
+    DisposableEffect(Unit) {
+        onDispose { karooSystem.disconnect() }
+    }
 
-   fun saveData() {
+    fun saveData() {
         if (ignoreAutoSave) return
 
         scope.launch {
@@ -126,44 +95,20 @@ fun WebhookConfigScreen() {
             statusMessage = null
 
             try {
-                val updatedWebhook = webhook?.copy(
-                    name = name.trim(),
-                    url = url.trim(),
-                    post = postBody.trim(),
-                    header = header.trim(),
-                    enabled = true,
-                    statusTextOnStart = statusTextOnStart,
-                    statusTextOnStop = statusTextOnStop,
-                    statusTextOnPause = statusTextOnPause,
-                    statusTextOnResume = statusTextOnResume,
-                    statusTextOnCustom = statusTextOnCustom,
-                    actionOnStart = actionOnStart,
-                    actionOnStop = actionOnStop,
-                    actionOnPause = actionOnPause,
-                    actionOnResume = actionOnResume,
-                    actionOnCustom = actionOnCustom,
-                    onlyIfLocation = onlyIfLocation,
-                    location = location
-                ) ?: WebhookData(
-                    name = name.trim(),
+                // Re-read so a status change from the ride service isn't overwritten.
+                val current = configManager.loadNtfyConfigFlow().first().firstOrNull() ?: ntfyConfig ?: NtfyConfig()
+                val updated = current.copy(
                     url = url.trim(),
                     post = postBody.trim(),
                     enabled = true,
                     statusTextOnStart = statusTextOnStart,
                     statusTextOnStop = statusTextOnStop,
-                    statusTextOnPause = statusTextOnPause,
-                    statusTextOnResume = statusTextOnResume,
-                    statusTextOnCustom = statusTextOnCustom,
                     actionOnStart = actionOnStart,
                     actionOnStop = actionOnStop,
-                    actionOnPause = actionOnPause,
-                    actionOnResume = actionOnResume,
-                    actionOnCustom = actionOnCustom,
                     onlyIfLocation = onlyIfLocation,
-                    location = location
                 )
 
-                configManager.saveWebhookData(mutableListOf(updatedWebhook))
+                configManager.saveNtfyConfig(mutableListOf(updated))
 
                 statusMessage = settingsSaved
                 delay(2000)
@@ -176,76 +121,28 @@ fun WebhookConfigScreen() {
         }
     }
 
-    fun testWebhook() {
+    fun sendTest() {
         scope.launch {
             isLoading = true
             statusMessage = null
 
             try {
-                if (!url.startsWith("http")) {
+                if (!url.trim().startsWith("http")) {
                     statusMessage = urlError
-                    isLoading = false
                     return@launch
                 }
 
-                // Get the test message from strings.xml
-                val testMessage = context.getString(R.string.ntfy_test_message)
+                val message = NtfyRequest.buildMessage(postBody, context.getString(R.string.ntfy_test_message))
+                val request = NtfyRequest.build(ntfyConfig?.header.orEmpty(), message)
 
-                val customHeaders = if (header.isNotBlank()) {
-                    header.split("\n").mapNotNull { line ->
-                        val parts = line.split(":", limit = 2)
-                        if (parts.size == 2) {
-                            parts[0].trim() to parts[1].trim()
-                        } else null
-                    }.toMap()
-                } else emptyMap()
-
-                val contentType = customHeaders["Content-Type"]?.lowercase()
-
-                // Use the test message instead of the configured postBody
-                val testPostBody = if (postBody.isBlank()) {
-                    testMessage
-                } else {
-                    // Replace the status placeholder with test message
-                    postBody.replace("%status%", testMessage)
-                }
-
-                val body = when {
-                    testPostBody.isBlank() -> null
-                    contentType?.contains("json") == true -> {
-                        if (testPostBody.trim().startsWith("{") && testPostBody.trim().endsWith("}")) {
-                            testPostBody.toByteArray(Charsets.UTF_8)
-                        } else {
-                            try {
-                                val jsonObject = buildJsonObject {
-                                    testPostBody.split("\n").forEach { line ->
-                                        val parts = line.split(":", limit = 2)
-                                        if (parts.size == 2) {
-                                            put(parts[0].trim(), JsonPrimitive(parts[1].trim()))
-                                        }
-                                    }
-                                }
-                                jsonObject.toString().toByteArray(Charsets.UTF_8)
-                            } catch (e: Exception) {
-                                testPostBody.toByteArray(Charsets.UTF_8)
-                            }
-                        }
-                    }
-                    else -> testPostBody.toByteArray(Charsets.UTF_8)
-                }
-
-                val headers = customHeaders
-
-                Timber.d("Headers: $headers")
-                Timber.d("Body: ${body?.decodeToString()}")
                 val response = karooSystem.makeHttpRequest(
                     method = "POST",
-                    url = url,
-                    headers = headers,
-                    body = body
+                    url = url.trim(),
+                    headers = request.headers,
+                    body = request.body
                 ).first()
 
-                Timber.d("Response: ${response.statusCode} ${response.body?.decodeToString()}")
+                Timber.d("Test response: ${response.statusCode}")
 
                 statusMessage = if (response.statusCode in 200..299) {
                     testSuccess
@@ -276,58 +173,17 @@ fun WebhookConfigScreen() {
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
-                        stringResource(R.string.webhook_config_title),
+                        stringResource(R.string.ntfy_config_title),
                         style = MaterialTheme.typography.titleMedium
                     )
-
-                    /*Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            stringResource(R.string.enable_webhook),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Switch(
-                            checked = enabled,
-                            onCheckedChange = {
-                                enabled = it
-                                saveData()
-                            }
-                        )
-                    }*/
-
-
-                    /*OutlinedTextField(
-                        value = name,
-                        onValueChange = {
-                            name = it
-                        },
-                        label = { Text(stringResource(R.string.webhook_name)) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onFocusChanged {
-                                if (!it.isFocused) {
-                                    keyboardController?.hide()
-                                    saveData()
-                                }
-                            },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = {
-                            focusManager.clearFocus()
-                            keyboardController?.hide()
-                            saveData()
-                        })
-                    )*/
 
                     OutlinedTextField(
                         value = url,
                         onValueChange = {
                             url = it
                         },
-                        label = { Text(stringResource(R.string.webhook_url)) },
-                        placeholder = { Text(stringResource(R.string.webhook_url_placeholder)) },
+                        label = { Text(stringResource(R.string.ntfy_url)) },
+                        placeholder = { Text(stringResource(R.string.ntfy_url_placeholder)) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .onFocusChanged {
@@ -350,8 +206,8 @@ fun WebhookConfigScreen() {
                         onValueChange = {
                             postBody = it
                         },
-                        label = { Text(stringResource(R.string.webhook_post_body)) },
-                        placeholder = { Text(stringResource(R.string.webhook_post_body_placeholder)) },
+                        label = { Text(stringResource(R.string.ntfy_message)) },
+                        placeholder = { Text(stringResource(R.string.ntfy_message_placeholder)) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(120.dp)
@@ -374,8 +230,8 @@ fun WebhookConfigScreen() {
                         onValueChange = {
                             statusTextOnStart = it
                         },
-                        label = { Text(stringResource(R.string.webhook_status_when_ride_starts)) },
-                        placeholder = { Text(stringResource(R.string.webhook_status_when_ride_starts_placeholder)) },
+                        label = { Text(stringResource(R.string.ntfy_start_status)) },
+                        placeholder = { Text(stringResource(R.string.ntfy_start_status_placeholder)) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(120.dp)
@@ -398,8 +254,8 @@ fun WebhookConfigScreen() {
                         onValueChange = {
                             statusTextOnStop = it
                         },
-                        label = { Text(stringResource(R.string.webhook_status_when_ride_stops)) },
-                        placeholder = { Text(stringResource(R.string.webhook_status_when_ride_stops_placeholder)) },
+                        label = { Text(stringResource(R.string.ntfy_stop_status)) },
+                        placeholder = { Text(stringResource(R.string.ntfy_stop_status_placeholder)) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(120.dp)
@@ -425,7 +281,7 @@ fun WebhookConfigScreen() {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        stringResource(R.string.webhook_trigger_events),
+                        stringResource(R.string.ntfy_trigger_events),
                         style = MaterialTheme.typography.titleMedium
                     )
 
@@ -433,7 +289,7 @@ fun WebhookConfigScreen() {
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(stringResource(R.string.webhook_only_at_location), modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.ntfy_only_at_home), modifier = Modifier.weight(1f))
                         Switch(
                             checked = onlyIfLocation,
                             onCheckedChange = {
@@ -447,7 +303,7 @@ fun WebhookConfigScreen() {
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(stringResource(R.string.webhook_on_start), modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.ntfy_on_start), modifier = Modifier.weight(1f))
                         Switch(
                             checked = actionOnStart,
                             onCheckedChange = {
@@ -461,7 +317,7 @@ fun WebhookConfigScreen() {
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(stringResource(R.string.webhook_on_stop), modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.ntfy_on_stop), modifier = Modifier.weight(1f))
                         Switch(
                             checked = actionOnStop,
                             onCheckedChange = {
@@ -481,16 +337,16 @@ fun WebhookConfigScreen() {
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            stringResource(R.string.webhook_test_section),
+                            stringResource(R.string.ntfy_test_section),
                             style = MaterialTheme.typography.titleMedium
                         )
 
                         Button(
-                            onClick = { testWebhook() },
+                            onClick = { sendTest() },
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !isLoading && url.isNotBlank()
                         ) {
-                            Text(stringResource(R.string.webhook_send_test))
+                            Text(stringResource(R.string.ntfy_send_test))
                         }
                     }
                 }

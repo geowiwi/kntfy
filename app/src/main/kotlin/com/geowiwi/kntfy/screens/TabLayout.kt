@@ -52,7 +52,7 @@ fun TabLayout() {
 
             when (selectedTabIndex) {
                 0 -> ConfigurationScreen()
-                1 -> WebhookConfigScreen()
+                1 -> NtfyConfigScreen()
             }
         }
 

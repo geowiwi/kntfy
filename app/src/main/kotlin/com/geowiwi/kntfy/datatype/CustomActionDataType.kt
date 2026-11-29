@@ -22,20 +22,14 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import com.geowiwi.kntfy.R
+import com.geowiwi.kntfy.data.NtfyConfig
 import com.geowiwi.kntfy.data.StepStatus
-import com.geowiwi.kntfy.data.WebhookData
-import com.geowiwi.kntfy.data.customMessage
 import com.geowiwi.kntfy.extension.managers.ConfigurationManager
-import com.geowiwi.kntfy.extension.streamDataMonitorFlow
-import com.geowiwi.kntfy.extension.streamUserProfile
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.extension.DataTypeImpl
 import io.hammerhead.karooext.internal.ViewEmitter
-import io.hammerhead.karooext.models.DataType
 import io.hammerhead.karooext.models.ShowCustomStreamState
-import io.hammerhead.karooext.models.StreamState
 import io.hammerhead.karooext.models.UpdateGraphicConfig
-import io.hammerhead.karooext.models.UserProfile
 import io.hammerhead.karooext.models.ViewConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -43,56 +37,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
+/** In-ride data field: tap twice to send the custom message to ntfy. */
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 class CustomActionDataType(
     datatype: String,
     private val context: Context,
-    private val karooSystem: KarooSystemService,
+    @Suppress("unused") private val karooSystem: KarooSystemService,
 ) : DataTypeImpl("kntfy", datatype) {
-
-
-    companion object {
-        private var readyMessageShown: Boolean = false
-    }
 
     private val glance = GlanceRemoteViews()
     private val configManager by lazy { ConfigurationManager(context) }
-    private var distanceFlow: Flow<Double>? = null
-
-    private fun KarooSystemService.getRemainingDistanceFlow(): Flow<Double> {
-        return streamDataMonitorFlow(DataType.Type.DISTANCE_TO_DESTINATION)
-            .map { state ->
-                if (state is StreamState.Streaming) {
-                    state.dataPoint.values["FIELD_DISTANCE_TO_DESTINATION_ID"] ?: 0.0
-                } else 0.0
-            }
-            .catch { e ->
-                Timber.e(e, "Error obteniendo distancia: ${e.message}")
-                emit(0.0)
-            }
-    }
-
-    private suspend fun getRemainingDistance(units: UserProfile.PreferredUnit.UnitType, remaining: String = ""): String {
-        val distance = distanceFlow?.first() ?: 0.0
-        return when {
-            distance <= 0.0 -> "0"
-            units == UserProfile.PreferredUnit.UnitType.IMPERIAL ->
-                "$remaining${(distance / 1609).toInt()} mi"
-            distance < 1000 ->
-                "$remaining${distance.toInt()} m"
-            else ->
-                "$remaining${(distance / 1000).toInt()} km"
-        }
-    }
 
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
         val scopeJob = Job()
@@ -104,46 +62,21 @@ class CustomActionDataType(
             awaitCancellation()
         }
 
-        distanceFlow = karooSystem.getRemainingDistanceFlow()
-
         val viewJob = scope.launch {
             try {
-                val units = karooSystem.streamUserProfile().first().preferredUnit.distance
-
                 configManager.loadPreferencesFlow()
-                    .combine(configManager.loadWebhookDataFlow()) { configData, webhooks ->
-                        Pair(configData, webhooks)
+                    .combine(configManager.loadNtfyConfigFlow()) { configData, ntfyConfigs ->
+                        Pair(configData.firstOrNull()?.customMessage1?.message.orEmpty(), ntfyConfigs.firstOrNull())
                     }
-                    .collect { (configData, webhooks) ->
-
-                        val message = if (configData.isNotEmpty()) configData.first().customMessage1 else null
-                        val webhook = if (webhooks.isNotEmpty()) webhooks.first() else null
-
-                        val result = updateConfigDataView(
-                            context = context,
-                            webhook = webhook,
-                            message = message,
-                            config = config,
-                            units = units,
-                        )
-                        emitter.updateView(result.remoteViews)
+                    .collect { (customText, ntfy) ->
+                        emitter.updateView(render(context, ntfy, customText, config).remoteViews)
                     }
             } catch (e: CancellationException) {
-                //Timber.d(e, "Cancelación normal del flujo")
+                // Normal when the field is removed from the screen.
             } catch (e: Exception) {
-                Timber.e(e, "Error actualizando vista: ${e.message}")
-
-                val result = updateConfigDataView(
-                    context = context,
-                    webhook = null,
-                    message = null,
-                    config = config,
-                    units = UserProfile.PreferredUnit.UnitType.METRIC,
-                )
-                emitter.updateView(result.remoteViews)
-                delay(5000)
+                Timber.e(e, "Error updating view: ${e.message}")
+                emitter.updateView(render(context, null, "", config).remoteViews)
             }
-
         }
 
         emitter.setCancellable {
@@ -154,78 +87,35 @@ class CustomActionDataType(
         }
     }
 
-    private fun getReadyMessageText(messageAvailable: Boolean, webhookAvailable: Boolean): String {
-        return when {
-            messageAvailable && webhookAvailable -> "Waiting for webhook"
-            messageAvailable -> context.getString(R.string.message_only_action)
-            webhookAvailable -> "Tap again to confirm"
-            else -> context.getString(R.string.idle_action)
-        }
-    }
-
-    private suspend fun updateConfigDataView(
+    private suspend fun render(
         context: Context,
-        webhook: WebhookData?,
-        message: customMessage?,
+        ntfy: NtfyConfig?,
+        customText: String,
         config: ViewConfig,
-        units: UserProfile.PreferredUnit.UnitType,
     ): RemoteViewsCompositionResult {
+        val available = ntfy != null && ntfy.url.isNotEmpty()
+        val status = if (available) ntfy!!.status else StepStatus.NOT_AVAILABLE
 
-        val statusMessage = message?.status ?: StepStatus.NOT_AVAILABLE
-        val webhookStatus = webhook?.status ?: StepStatus.NOT_AVAILABLE
-
-        val name = ""
-        var displayText = message?.message ?: ""
-
-        val displayStatus = when {
-            webhook == null && message == null -> StepStatus.NOT_AVAILABLE
-            webhookStatus == StepStatus.CONFIRM ||
-                    webhookStatus == StepStatus.EXECUTING ||
-                    webhookStatus == StepStatus.ERROR ||
-                    webhookStatus == StepStatus.SUCCESS -> webhookStatus
-
-            displayText.isEmpty() && webhook?.enabled == true && webhook.url.isNotEmpty() -> webhookStatus
-
-            else -> statusMessage
-        }
-
-        val distance = getRemainingDistance(units)
-        displayText = displayText.replace("#dst#", distance)
-
-        val actionString = when (displayStatus) {
+        val displayMessage = when (status) {
             StepStatus.IDLE -> context.getString(R.string.idle_action)
-            StepStatus.FIRST -> {
-                val messageAvailable = message != null && message.message.isNotEmpty()
-                val webhookAvailable = webhook != null && webhook.url.isNotEmpty()
-                getReadyMessageText(messageAvailable, webhookAvailable)
-            }
-            StepStatus.CONFIRM -> context.getString(R.string.webhook_confirm_action)
-            StepStatus.EXECUTING -> context.getString(R.string.webhook_excuting_action)
-            StepStatus.CANCEL -> context.getString(R.string.webhook_cancel_action)
-            StepStatus.SUCCESS -> context.getString(R.string.webhook_success_action)
-            StepStatus.ERROR -> context.getString(R.string.webhook_error_action)
-            StepStatus.NOT_AVAILABLE -> context.getString(R.string.webhook_notavailable_action)
+            StepStatus.FIRST -> context.getString(R.string.action_tap_to_confirm)
+            StepStatus.CONFIRM -> context.getString(R.string.action_confirm)
+            StepStatus.EXECUTING -> context.getString(R.string.action_executing)
+            StepStatus.CANCEL -> context.getString(R.string.action_cancelled)
+            StepStatus.SUCCESS -> context.getString(R.string.action_success)
+            StepStatus.ERROR -> context.getString(R.string.action_error)
+            StepStatus.NOT_AVAILABLE -> context.getString(R.string.action_not_available)
         }
-
-        val displayMessage = if (webhook == null && message == null) {
-            context.getString(R.string.webhook_notavailable_action)
-        } else {
-            "$actionString\n$name"
-        }
-        val webhookEnabled = webhook?.enabled == true
-        val webhookUrl = webhook?.url ?: ""
 
         return glance.compose(context, DpSize.Unspecified) {
             var modifier = GlanceModifier.fillMaxSize().padding(5.dp)
 
-            if (!config.preview) {
+            if (!config.preview && available) {
                 modifier = modifier.clickable(
                     onClick = actionRunCallback<UnifiedActionCallback>(
                         actionParametersOf(
-                            UnifiedActionCallback.MESSAGE_TEXT to displayText,
-                            UnifiedActionCallback.STATUS to statusMessage.name,
-                            UnifiedActionCallback.WEBHOOK_ENABLED to webhookEnabled,
-                            UnifiedActionCallback.WEBHOOK_URL to webhookUrl
+                            UnifiedActionCallback.MESSAGE_TEXT to customText,
+                            UnifiedActionCallback.STATUS to status.name,
                         )
                     )
                 )
