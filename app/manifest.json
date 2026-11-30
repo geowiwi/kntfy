@@ -3,9 +3,9 @@
   "packageName": "com.geowiwi.kntfy",
   "latestApkUrl": "https://github.com/geowiwi/kntfy/releases/latest/download/kntfy.apk",
   "iconUrl": "https://github.com/geowiwi/kntfy/releases/latest/download/kntfy.png",
-  "latestVersion": "0.0.1",
-  "latestVersionCode": 20260119,
+  "latestVersion": "0.1.0-alpha",
+  "latestVersionCode": 20261130,
   "developer": "geowiwi",
   "description": "Sends ntfy.sh push notifications when you start or finish a ride on your Karoo.",
-  "releaseNotes": "First kntfy release."
+  "releaseNotes": "First alpha: ntfy notifications on ride start and stop, test button, in-ride custom action field. Cleanup of leftover KActions code, Gradle 9 / AGP 9 build."
 }
