@@ -13,8 +13,8 @@ android {
         applicationId = "com.geowiwi.kntfy"
         minSdk = 23
         targetSdk = 34
-        versionCode = 20260119
-        versionName = "0.0.1"
+        versionCode = 20261130
+        versionName = "0.1.0-alpha"
     }
 
     buildTypes {
